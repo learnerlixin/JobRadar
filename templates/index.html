@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Radar · 国内互联网招聘聚合</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo">📡</span>
+    <div>
+      <h1>Job Radar</h1>
+      <span class="sub">国内互联网大厂招聘 · 实时聚合</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <span id="total-badge" class="badge">职位加载中…</span>
+    <span id="last-update" class="muted">最近更新：--</span>
+    <button id="btn-refresh" title="立即抓取各公司官网最新职位">立即抓取</button>
+  </div>
+</header>
+
+<div class="toolbar">
+  <input id="keyword" type="text" placeholder="搜索岗位关键词，如：Python / 后端 / 算法 / 客户端">
+  <select id="sel-company"><option value="">全部公司</option></select>
+  <select id="sel-city"><option value="">全部城市</option></select>
+  <select id="sel-category"><option value="">全部类别</option></select>
+  <select id="sel-order">
+    <option value="publish">按发布时间</option>
+    <option value="found">按抓取时间</option>
+  </select>
+</div>
+
+<main>
+  <section class="content">
+    <div id="job-list" class="job-list"></div>
+    <div id="pager" class="pager"></div>
+  </section>
+  <aside class="sidebar">
+    <h3>数据源状态 <span id="source-summary" class="muted small"></span></h3>
+    <div id="sources" class="sources"></div>
+  </aside>
+</main>
+
+<div id="modal-mask" class="modal-mask hidden">
+  <div class="modal">
+    <button class="modal-close" id="modal-close">×</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
