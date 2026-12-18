@@ -7,6 +7,7 @@ from config import (COMPANIES, MAX_JOBS_PER_SOURCE, PAGE_CONCURRENCY,
                     PAGE_SIZE, PARALLEL_WORKERS)
 from crawlers import create_crawler
 from database import update_source_status, upsert_jobs
+from utils import classify_recruit_type
 
 log = logging.getLogger("jobradar")
 
@@ -24,9 +25,13 @@ def crawl_source(cfg: dict, max_jobs: int = MAX_JOBS_PER_SOURCE,
     t0 = time.time()
     try:
         crawler = create_crawler(cfg)
-        items = crawler.fetch_jobs(max_jobs, PAGE_SIZE)
-        if not items:
+        raw_items = crawler.fetch_jobs(max_jobs, PAGE_SIZE)
+        items = [i for i in raw_items
+                 if classify_recruit_type(i.recruit_type, i.title, i.category) == "社招"]
+        if not raw_items:
             raise RuntimeError("未获取到任何职位（接口可能已变更）")
+        if not items:
+            raise RuntimeError("未获取到社招职位")
         new_count, total = upsert_jobs(items, prune=prune)
         update_source_status(source, company, True, "ok", new_count, total)
         log.info("[%s] 抓取 %d 条职位（新增 %d，库内共 %d，耗时 %.1fs）",

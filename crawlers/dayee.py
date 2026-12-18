@@ -63,7 +63,7 @@ class DayeeCrawler(BaseCrawler):
     def fetch_jobs(self, max_jobs: int, page_size: int) -> list[JobItem]:
         raw: list[dict] = []
         seen: set[str] = set()
-        for recruit_type in (2, 1):
+        for recruit_type in (2,):
             first = self._list_page(recruit_type, 1)
             total_pages = int(first.get("totalPage") or 0)
             pages = [first]

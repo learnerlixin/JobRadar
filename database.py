@@ -177,8 +177,8 @@ def update_source_status(source: str, company: str, ok: bool, message: str = "",
 
 
 def query_jobs(keyword: str = "", company: str = "", city: str = "", category: str = "",
-               recruit_type: str = "", order: str = "publish",
-               page: int = 1, page_size: int = 20) -> tuple[list[dict], int]:
+               order: str = "publish", page: int = 1,
+               page_size: int = 20) -> tuple[list[dict], int]:
     where, params = [], []
     if keyword:
         like = f"%{keyword}%"
@@ -191,11 +191,8 @@ def query_jobs(keyword: str = "", company: str = "", city: str = "", category: s
         where.append("city LIKE ?")
         params.append(f"%{city}%")
     if category:
-        where.append("category LIKE ?")
-        params.append(f"%{category}%")
-    if recruit_type:
-        where.append("recruit_type = ?")
-        params.append(recruit_type)
+        where.append("category = ?")
+        params.append(category)
     clause = (" WHERE " + " AND ".join(where)) if where else ""
     conn = get_conn()
     total = conn.execute("SELECT COUNT(*) FROM jobs" + clause, params).fetchone()[0]
@@ -207,29 +204,60 @@ def query_jobs(keyword: str = "", company: str = "", city: str = "", category: s
     return [dict(r) for r in rows], total
 
 
-def get_facets() -> dict:
+def _facet_where(keyword: str = "", company: str = "", city: str = "",
+                 category: str = "", exclude: str = "") -> tuple[str, list]:
+    where, params = [], []
+    if keyword:
+        like = f"%{keyword}%"
+        where.append("(title LIKE ? OR description LIKE ? OR requirement LIKE ? "
+                     "OR category LIKE ? OR department LIKE ? OR company LIKE ?)")
+        params.extend([like] * 6)
+    if company and exclude != "company":
+        where.append("company = ?")
+        params.append(company)
+    if city and exclude != "city":
+        where.append("city LIKE ?")
+        params.append(f"%{city}%")
+    if category and exclude != "category":
+        where.append("category = ?")
+        params.append(category)
+    clause = (" WHERE " + " AND ".join(where)) if where else ""
+    return clause, params
+
+
+def get_facets(keyword: str = "", company: str = "", city: str = "",
+               category: str = "") -> dict:
     conn = get_conn()
+
+    clause, params = _facet_where(keyword, company, city, category, exclude="company")
     companies = []
-    for r in conn.execute("SELECT company AS name, COUNT(*) AS count FROM jobs GROUP BY company ORDER BY count DESC"):
+    for r in conn.execute(
+            "SELECT company AS name, COUNT(*) AS count FROM jobs" + clause +
+            " GROUP BY company ORDER BY count DESC", params):
         row = dict(r)
         row["group"] = _GROUP_BY_NAME.get(row["name"], "其他")
         row["size"] = _SIZE_BY_NAME.get(row["name"], 1000)
         companies.append(row)
+
+    clause, params = _facet_where(keyword, company, city, category, exclude="city")
     city_counter: dict[str, int] = {}
-    for (city,) in conn.execute("SELECT city FROM jobs"):
-        for part in str(city or "").split(","):
+    for (value,) in conn.execute("SELECT city FROM jobs" + clause, params):
+        for part in str(value or "").split(","):
             part = part.strip()
             if part:
                 city_counter[part] = city_counter.get(part, 0) + 1
     cities = sorted(({"name": k, "count": v} for k, v in city_counter.items()),
                     key=lambda x: -x["count"])
+
+    clause, params = _facet_where(keyword, company, city, category, exclude="category")
     categories = [dict(r) for r in conn.execute(
-        "SELECT category AS name, COUNT(*) AS count FROM jobs WHERE category != '' "
-        "GROUP BY category ORDER BY count DESC LIMIT 80")]
-    recruit_types = {r["recruit_type"]: r["count"] for r in conn.execute(
-        "SELECT recruit_type, COUNT(*) AS count FROM jobs GROUP BY recruit_type")}
+        "SELECT category AS name, COUNT(*) AS count FROM jobs" + clause +
+        " AND category != '' GROUP BY category ORDER BY count DESC LIMIT 80"
+        if clause else
+        "SELECT category AS name, COUNT(*) AS count FROM jobs "
+        "WHERE category != '' GROUP BY category ORDER BY count DESC LIMIT 80", params)]
     return {"companies": companies, "cities": cities, "categories": categories,
-            "recruit_types": recruit_types, "groups": GROUP_ORDER}
+            "groups": GROUP_ORDER}
 
 
 def get_stats() -> dict:

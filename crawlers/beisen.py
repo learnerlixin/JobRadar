@@ -76,7 +76,7 @@ class BeisenCrawler(BaseCrawler):
     def fetch_jobs(self, max_jobs: int, page_size: int) -> list[JobItem]:
         items: list[JobItem] = []
         seen: set[str] = set()
-        for category in ("1", "2", "3"):
+        for category in ("1",):
             for item in self._fetch_category(category, max_jobs):
                 if item.job_id in seen:
                     continue

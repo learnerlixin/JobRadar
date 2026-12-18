@@ -46,21 +46,21 @@ def index():
 
 @app.get("/api/jobs")
 def api_jobs(keyword: str = "", company: str = "", city: str = "",
-             category: str = "", recruit_type: str = "", order: str = "publish",
+             category: str = "", order: str = "publish",
              page: int = 1, page_size: int = 20):
     page = max(1, page)
     page_size = min(max(1, page_size), 100)
     rows, total = query_jobs(
         keyword=keyword.strip(), company=company.strip(), city=city.strip(),
-        category=category.strip(), recruit_type=recruit_type.strip(),
-        order=order, page=page, page_size=page_size,
+        category=category.strip(), order=order, page=page, page_size=page_size,
     )
     return {"total": total, "page": page, "page_size": page_size, "items": rows}
 
 
 @app.get("/api/facets")
-def api_facets():
-    return get_facets()
+def api_facets(keyword: str = "", company: str = "", city: str = "",
+               category: str = ""):
+    return get_facets(keyword.strip(), company.strip(), city.strip(), category.strip())
 
 
 @app.get("/api/stats")

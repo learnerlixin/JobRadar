@@ -146,7 +146,7 @@ COMPANIES = (
         moka_std("ztgame", "巨人网络", "ztgame", "37485"),
         moka_std("hypergryph", "鹰角网络", "hypergryph", "26325"),
         moka_std("kingnet", "恺英网络", "kingnet", "2247"),
-        moka("37", "三七互娱", "https://app.mokahr.com/campus-recruitment/37/58016", "37"),
+        moka("37", "三七互娱", "https://app.mokahr.com/campus-recruitment/37/58016", "37", enabled=False),
         moka_std("xishanju", "西山居", "xishanju", "5744"),
         moka_std("yostar", "悠星网络", "yostar", "145292"),
         moka_std("zulong", "祖龙娱乐", "zulong", "25157"),
@@ -170,7 +170,7 @@ COMPANIES = (
     ])
     + group("企业服务与安全", [
         moka_std("wps", "金山办公", "wps", "3471"),
-        moka("qianxin", "奇安信", "https://app.mokahr.com/campus-recruitment/qianxin/29182", "qianxin"),
+        moka("qianxin", "奇安信", "https://app.mokahr.com/campus-recruitment/qianxin/29182", "qianxin", enabled=False),
         moka_std("nsfocus", "绿盟科技", "nsfocus", "29117"),
         moka_std("sangfor", "深信服", "sangfor", "5367"),
         moka_std("cloudwalk", "云从科技", "cloudwalk", "4871"),

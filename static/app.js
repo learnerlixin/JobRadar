@@ -6,7 +6,6 @@ const state = {
   company: "",
   city: "",
   category: "",
-  recruit: "社招",
   order: "publish",
   page: 1,
   pageSize: 20,
@@ -101,7 +100,6 @@ function readURL() {
   state.company = p.get("company") || "";
   state.city = p.get("city") || "";
   state.category = p.get("category") || "";
-  state.recruit = p.get("recruit") || "社招";
   state.order = p.get("order") === "found" ? "found" : "publish";
   state.page = Math.max(1, parseInt(p.get("page"), 10) || 1);
 }
@@ -112,7 +110,6 @@ function syncURL() {
   if (state.company) p.set("company", state.company);
   if (state.city) p.set("city", state.city);
   if (state.category) p.set("category", state.category);
-  if (state.recruit !== "社招") p.set("recruit", state.recruit);
   if (state.order !== "publish") p.set("order", state.order);
   if (state.page > 1) p.set("page", String(state.page));
   const qs = p.toString();
@@ -122,9 +119,6 @@ function syncURL() {
 function syncControls() {
   $("keyword").value = state.keyword;
   Object.keys(COMBO_META).forEach(updateComboLabel);
-  document.querySelectorAll(".recruit-tab").forEach((el) => {
-    el.classList.toggle("active", el.dataset.recruit === state.recruit);
-  });
   document.querySelectorAll(".sort-tab").forEach((el) => {
     el.classList.toggle("active", el.dataset.order === state.order);
   });
@@ -251,32 +245,31 @@ function renderComboList(field) {
 
 /* ---------- facets ---------- */
 
+let facetsReqId = 0;
+
 async function loadFacets() {
+  const reqId = ++facetsReqId;
   try {
-    const resp = await fetch("/api/facets");
+    const params = new URLSearchParams({
+      keyword: state.keyword, company: state.company,
+      city: state.city, category: state.category,
+    });
+    const resp = await fetch("/api/facets?" + params);
     if (!resp.ok) throw new Error("facets");
+    if (reqId !== facetsReqId) return;
     facets = await resp.json();
     groupRank = new Map((facets.groups || []).map((g, i) => [g, i]));
     setComboOptions("company", facets.companies, 9999);
     setComboOptions("city", facets.cities, 300);
     setComboOptions("category", facets.categories, 300);
     $("stat-cities").textContent = fmt.format(facets.cities.length);
-    renderRecruitTabs();
     renderHeroChips(facets.companies);
   } catch (e) {
     /* 侧栏与筛选保留旧数据 */
   }
 }
 
-function renderRecruitTabs() {
-  const counts = facets.recruit_types || {};
-  const all = Object.values(counts).reduce((sum, n) => sum + n, 0);
-  document.querySelectorAll(".recruit-tab").forEach((el) => {
-    const key = el.dataset.recruit;
-    const n = key === "全部" ? all : (counts[key] || 0);
-    el.innerHTML = `${key}<em>${fmt.format(n)}</em>`;
-  });
-}
+const loadFacetsDebounced = debounce(loadFacets, 180);
 
 function renderHeroChips(list) {
   $("hero-chips").innerHTML = list.slice().sort((a, b) =>
@@ -343,7 +336,6 @@ function renderJobs(items) {
     const hue = hueOf(j.company);
     const snippet = oneLine(j.description || j.requirement);
     const badges = [
-      j.recruit_type ? `<span class="badge-type">${esc(j.recruit_type)}</span>` : "",
       j.education ? `<span class="badge-req">🎓 ${esc(j.education)}</span>` : "",
       j.experience ? `<span class="badge-req">⏱ ${esc(j.experience)}</span>` : "",
     ].join("");
@@ -378,7 +370,6 @@ async function loadJobs() {
   const params = new URLSearchParams({
     keyword: state.keyword, company: state.company, city: state.city,
     category: state.category,
-    recruit_type: state.recruit === "全部" ? "" : state.recruit,
     order: state.order,
     page: state.page, page_size: state.pageSize,
   });
@@ -415,7 +406,7 @@ async function loadJobs() {
 
 function updateResultMeta(total, page, pageSize) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const filtered = FILTERS.some(([key]) => state[key]) || state.recruit !== "全部";
+  const filtered = FILTERS.some(([key]) => state[key]);
   $("result-meta").innerHTML = `共 <strong>${fmt.format(total)}</strong> 个职位　·　第 ${page} / ${pages} 页${filtered ? "（已筛选）" : ""}`;
 }
 
@@ -472,7 +463,6 @@ function openJob(job) {
         <span class="modal-company">${esc(job.company)}</span>
         <h2 class="modal-title" id="modal-title">${esc(job.title)}</h2>
         <div class="modal-sub">
-          ${job.recruit_type ? `<span class="badge-type">${esc(job.recruit_type)}</span>` : ""}
           ${job.education ? `<span class="badge-req">🎓 ${esc(job.education)}</span>` : ""}
           ${job.experience ? `<span class="badge-req">⏱ ${esc(job.experience)}</span>` : ""}
         </div>
@@ -580,7 +570,7 @@ async function loadStats(silent = false) {
     $("refresh-text").textContent = busy ? "同步中…" : "立即同步";
 
     if (data.total) {
-      $("hero-lede").textContent = `聚合 ${sources.length} 个官方招聘源、${fmt.format(data.total)} 个在招职位，实时去重、每 30 分钟自动更新。`;
+      $("hero-lede").textContent = `聚合 ${sources.length} 个官方招聘源、${fmt.format(data.total)} 个社招职位，实时去重、每 30 分钟自动更新。`;
     }
 
     sourceRows = sources;
@@ -633,14 +623,15 @@ function applyFilter(key, value) {
   state.page = 1;
   renderActiveFilters();
   syncControls();
+  loadFacetsDebounced();
   loadJobs();
 }
 
 function clearFilters() {
   FILTERS.forEach(([key]) => { state[key] = ""; });
-  state.recruit = "社招";
   state.page = 1;
   syncControls();
+  loadFacetsDebounced();
   loadJobs();
 }
 
@@ -649,17 +640,9 @@ function bindEvents() {
     state.keyword = e.target.value.trim();
     state.page = 1;
     renderActiveFilters();
+    loadFacetsDebounced();
     loadJobs();
   }, 320));
-
-  $("recruit-tabs").addEventListener("click", (e) => {
-    const tab = e.target.closest(".recruit-tab");
-    if (!tab) return;
-    state.recruit = tab.dataset.recruit;
-    state.page = 1;
-    syncControls();
-    loadJobs();
-  });
 
   $("sort-tabs").addEventListener("click", (e) => {
     const tab = e.target.closest(".sort-tab");
@@ -744,6 +727,7 @@ function bindEvents() {
   window.addEventListener("popstate", () => {
     readURL();
     syncControls();
+    loadFacets();
     loadJobs();
   });
 }

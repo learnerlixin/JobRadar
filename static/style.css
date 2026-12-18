@@ -391,40 +391,6 @@ button { cursor: pointer; }
 
 .selects { display: flex; gap: 10px; flex-wrap: wrap; min-width: 0; flex: 0 1 auto; }
 
-/* 招聘类型：社招 / 校招 / 实习，默认不混排 */
-.recruit-tabs {
-  display: inline-flex;
-  flex: 0 0 auto;
-  padding: 3px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: rgba(5, 9, 17, 0.5);
-}
-.recruit-tab {
-  border: none;
-  background: none;
-  color: var(--muted);
-  padding: 6px 10px;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: 0.16s ease;
-}
-.recruit-tab em {
-  font-style: normal;
-  margin-left: 3px;
-  font-size: 10px;
-  opacity: 0.7;
-}
-.recruit-tab:hover { color: var(--text-soft); }
-.recruit-tab.active {
-  background: rgba(34, 211, 238, 0.12);
-  color: #a5f3fc;
-  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.25);
-}
-.recruit-tab.active em { opacity: 0.95; }
-
 /* custom dropdown */
 .combo { position: relative; min-width: 150px; }
 .combo-btn {
@@ -712,15 +678,6 @@ main {
 }
 .job-title { font-size: 16px; font-weight: 700; line-height: 1.35; }
 .job-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
-.badge-type {
-  font-size: 11.5px;
-  color: #a5f3fc;
-  background: rgba(34, 211, 238, 0.1);
-  border: 1px solid rgba(34, 211, 238, 0.22);
-  padding: 3px 8px;
-  border-radius: 6px;
-  white-space: nowrap;
-}
 .badge-req {
   font-size: 11.5px;
   color: var(--text-soft);
@@ -1174,7 +1131,6 @@ main {
   .sources { max-height: 340px; }
   .toolbar-panel { top: 72px; flex-wrap: wrap; }
   .search-box { flex: 1 1 100%; }
-  .recruit-tabs { flex: 0 0 auto; }
   .selects { flex: 1 1 auto; }
   .combo { flex: 1 1 30%; }
   .site-foot { padding: 20px 20px 36px; }
@@ -1202,8 +1158,6 @@ main {
   .search-box input { height: 40px; font-size: 13px; }
   .search-box kbd { display: none; }
   .selects { width: 100%; min-width: 0; gap: 8px; }
-  .recruit-tabs { width: 100%; }
-  .recruit-tab { flex: 1; padding: 7px 6px; }
   .combo { flex: 1 1 46%; min-width: 0; }
   .combo-caption { font-size: 9.5px; }
   .combo-value { max-width: 100%; font-size: 12px; }
