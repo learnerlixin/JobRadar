@@ -194,6 +194,7 @@ function updateComboLabel(field) {
   if (!meta.valueEl) return;
   meta.valueEl.textContent = state[field] || meta.empty;
   meta.valueEl.classList.toggle("filled", !!state[field]);
+  meta.btn.classList.toggle("is-all", !state[field]);
 }
 
 function setComboOptions(field, list, limit) {
@@ -214,8 +215,12 @@ function setComboOptions(field, list, limit) {
 
 function optionHTML(field, value, label, count) {
   const selected = (state[field] || "") === value ? " selected" : "";
-  return `<button type="button" class="combo-opt${selected}" data-value="${esc(value)}">
-    <span>${esc(label)}</span>${count ? `<em>${count}</em>` : ""}
+  const isAll = value === "";
+  const cls = `combo-opt${isAll ? " combo-opt-all" : ""}${selected}`;
+  const tail = isAll ? '<em class="combo-all-tag">不限</em>'
+    : (count ? `<em>${count}</em>` : "");
+  return `<button type="button" class="${cls}" data-value="${esc(value)}">
+    <span>${esc(label)}</span>${tail}
   </button>`;
 }
 
@@ -224,7 +229,10 @@ function renderComboList(field) {
   const q = meta.search.value.trim().toLowerCase();
   let rows = meta.options.filter((o) => !q || String(o.name).toLowerCase().includes(q));
   let html = "";
-  if (!q) html += optionHTML(field, "", meta.empty, "");
+  if (!q) {
+    html += optionHTML(field, "", meta.empty, "");
+    html += '<div class="combo-sep"></div>';
+  }
   if (field === "company" && !q) {
     let last = "";
     rows.forEach((o) => {

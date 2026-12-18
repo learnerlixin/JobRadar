@@ -280,6 +280,29 @@ button { cursor: pointer; }
   line-height: 1.85;
 }
 
+.scope-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.08);
+  color: #a7f3d0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+.scope-note::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 9px rgba(52, 211, 153, 0.9);
+}
+
 .hero-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
 .hero-chip {
   border: 1px solid var(--line);
@@ -431,11 +454,14 @@ button { cursor: pointer; }
 .combo-value {
   max-width: 160px;
   font-size: 13px;
-  color: var(--text-soft);
+  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.combo-value.filled { color: var(--text-soft); font-weight: 600; }
+.combo-btn.is-all { border-style: dashed; border-color: rgba(148, 163, 184, 0.28); }
+.combo-btn.is-all:hover { border-color: rgba(34, 211, 238, 0.35); }
 
 .combo-pop {
   position: absolute;
@@ -487,6 +513,34 @@ button { cursor: pointer; }
 }
 .combo-opt:hover, .combo-opt.active { background: rgba(34, 211, 238, 0.1); color: #fff; }
 .combo-opt.selected { color: var(--accent); }
+.combo-opt-all {
+  margin-bottom: 2px;
+  border: 1px solid rgba(34, 211, 238, 0.18);
+  background: rgba(34, 211, 238, 0.07);
+  color: #a5f3fc;
+  font-weight: 600;
+}
+.combo-opt-all:hover, .combo-opt-all.selected {
+  background: rgba(34, 211, 238, 0.14);
+  color: #cffafe;
+  border-color: rgba(34, 211, 238, 0.35);
+}
+.combo-opt-all.selected { box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.2); }
+.combo-all-tag {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+  color: #67e8f9;
+  padding: 1px 7px;
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.combo-sep {
+  height: 1px;
+  margin: 5px 4px 6px;
+  background: var(--line);
+}
 .combo-opt em { font-style: normal; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .combo-empty { padding: 20px 10px; text-align: center; color: var(--muted); font-size: 12px; }
 

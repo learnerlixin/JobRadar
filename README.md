@@ -11,6 +11,9 @@
 ![更新频率](https://img.shields.io/badge/sync-30min-34d399?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)
 ![前端依赖](https://img.shields.io/badge/frontend-0%20deps-f59e0b?style=flat-square)
+![范围](https://img.shields.io/badge/scope-社招专用-34d399?style=flat-square)
+
+> **只做社招。** 本站只收录社会招聘岗位，校招和实习岗位不会出现在列表、筛选和统计中。
 
 <img src="docs/screenshot.webp" alt="Job Radar 主界面" width="100%">
 
