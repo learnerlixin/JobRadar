@@ -1,5 +1,5 @@
-import re
-import time
+﻿import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 from crawlers.base import BaseCrawler
@@ -49,15 +49,14 @@ class WorkdayCrawler(BaseCrawler):
         )
         payload = resp.json()
         posts = payload.get("jobPostings") or []
-        items: list[JobItem] = []
-        for p in posts:
-            path = p.get("externalPath") or ""
-            if not path:
-                continue
-            items.append(self._build_item(path, p.get("title") or "",
-                                          p.get("locationsText") or ""))
-            time.sleep(0.15)
-        return items
+        tasks = [(str(p.get("externalPath") or ""), p.get("title") or "", p.get("locationsText") or "")
+                 for p in posts]
+        tasks = [t for t in tasks if t[0]]
+        if not tasks:
+            return []
+        # 详情接口逐个请求，并发拉取（列表页只返回摘要，描述必须逐条取）
+        with ThreadPoolExecutor(max_workers=min(16, len(tasks))) as pool:
+            return list(pool.map(lambda t: self._build_item(t[0], t[1], t[2]), tasks))
 
     def _build_item(self, path: str, title: str, locations: str) -> JobItem:
         desc = req = posted = req_id = ""

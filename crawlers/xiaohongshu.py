@@ -9,6 +9,7 @@ class XiaohongshuCrawler(BaseCrawler):
     请求体 {"pageIndex","pageSize","recruitType":"social"}，响应为明文 JSON。"""
 
     PAGE_SIZE_CAP = 100
+    PREFERRED_PAGE_SIZE = 100
 
     API = "https://job.xiaohongshu.com/websiterecruit/position/pageQueryPosition"
     REFERER = "https://job.xiaohongshu.com/social/position"

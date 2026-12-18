@@ -12,6 +12,7 @@ class FeishuCrawler(BaseCrawler):
     3) POST /api/v1/search/job/posts（limit/offset 翻页，单页上限 100）。"""
 
     PAGE_SIZE_CAP = 100
+    PREFERRED_PAGE_SIZE = 100
 
     def __init__(self, params: dict | None = None):
         super().__init__(params)

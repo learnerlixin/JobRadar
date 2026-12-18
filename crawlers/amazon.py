@@ -9,7 +9,8 @@ class AmazonCrawler(BaseCrawler):
     """亚马逊招聘官网（amazon.jobs）：
     GET /en/search.json?country=CHN&result_limit=&offset=&sort=recent（单页上限 10）。"""
 
-    PAGE_SIZE_CAP = 10
+    PAGE_SIZE_CAP = 100
+    PREFERRED_PAGE_SIZE = 100
     BASE = "https://www.amazon.jobs"
 
     def __init__(self, params: dict | None = None):

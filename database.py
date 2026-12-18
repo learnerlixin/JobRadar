@@ -74,54 +74,48 @@ def init_db() -> None:
 
 
 def upsert_jobs(items: list[JobItem]) -> tuple[int, int]:
+    """批量 upsert 单个数据源的岗位，并清理本轮已下架的岗位。
+
+    采用一条 INSERT ... ON CONFLICT DO UPDATE + executemany，避免逐行
+    SELECT/UPDATE 的 N+1 查询；一次事务内完成写入与下架清理。
+    """
     if not items:
         return 0, 0
-    new_count = 0
+    source = items[0].source
+    rows = []
+    for item in items:
+        item.city = normalize_city(item.city)
+        rows.append((item.source, item.job_id, item.company, item.title, item.city,
+                     item.category, item.department, item.education, item.experience,
+                     item.description, item.requirement, item.url, item.publish_time,
+                     item.fetched_at, item.fetched_at))
+    ids = {item.job_id for item in items}
     with _write_lock:
         conn = get_conn()
         cur = conn.cursor()
-        for item in items:
-            item.city = normalize_city(item.city)
-            row = cur.execute(
-                "SELECT 1 FROM jobs WHERE source=? AND job_id=?", (item.source, item.job_id)
-            ).fetchone()
-            if row:
-                cur.execute(
-                    """UPDATE jobs SET company=?, title=?, city=?, category=?, department=?,
-                       education=?, experience=?, description=?, requirement=?, url=?,
-                       publish_time=?, fetched_at=?
-                       WHERE source=? AND job_id=?""",
-                    (item.company, item.title, item.city, item.category, item.department,
-                     item.education, item.experience, item.description, item.requirement,
-                     item.url, item.publish_time, item.fetched_at, item.source, item.job_id),
-                )
-            else:
-                cur.execute(
-                    """INSERT INTO jobs (source, job_id, company, title, city, category, department,
-                       education, experience, description, requirement, url, publish_time,
-                       first_seen, fetched_at)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                    (item.source, item.job_id, item.company, item.title, item.city, item.category,
-                     item.department, item.education, item.experience, item.description,
-                     item.requirement, item.url, item.publish_time, item.fetched_at,
-                     item.fetched_at),
-                )
-                new_count += 1
-        conn.commit()
-        # 清理本轮抓取中已消失（下架）的岗位
-        ids = [item.job_id for item in items]
-        stale = [r[0] for r in cur.execute(
-            "SELECT job_id FROM jobs WHERE source=?", (items[0].source,)
-        ).fetchall() if r[0] not in set(ids)]
-        for jid in stale:
-            cur.execute("DELETE FROM jobs WHERE source=? AND job_id=?",
-                        (items[0].source, jid))
+        existing = {r[0] for r in cur.execute(
+            "SELECT job_id FROM jobs WHERE source=?", (source,))}
+        cur.executemany(
+            """INSERT INTO jobs (source, job_id, company, title, city, category, department,
+               education, experience, description, requirement, url, publish_time,
+               first_seen, fetched_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(source, job_id) DO UPDATE SET
+                 company=excluded.company, title=excluded.title, city=excluded.city,
+                 category=excluded.category, department=excluded.department,
+                 education=excluded.education, experience=excluded.experience,
+                 description=excluded.description, requirement=excluded.requirement,
+                 url=excluded.url, publish_time=excluded.publish_time,
+                 fetched_at=excluded.fetched_at""",
+            rows,
+        )
+        stale = existing - ids
         if stale:
-            conn.commit()
-        total = cur.execute(
-            "SELECT COUNT(*) FROM jobs WHERE source=?", (items[0].source,)
-        ).fetchone()[0]
-    return new_count, total
+            cur.executemany("DELETE FROM jobs WHERE source=? AND job_id=?",
+                            [(source, jid) for jid in stale])
+        conn.commit()
+        total = cur.execute("SELECT COUNT(*) FROM jobs WHERE source=?", (source,)).fetchone()[0]
+    return len(ids - existing), total
 
 
 def update_source_status(source: str, company: str, ok: bool, message: str = "",

@@ -14,7 +14,7 @@ from utils import extract_edu, extract_exp, normalize_time, strip_html
 class MokaCrawler(BaseCrawler):
     """Moka 招聘平台（知乎 / 大疆等）：init-data 拿 aesIv+siteId，jobs/v2 返回 AES 加密数据。"""
 
-    PAGE_SIZE_CAP = 10  # 服务端每页最多 10 条
+    PAGE_SIZE_CAP = 50  # 服务端每页最多 50 条（非法值会返回 code=102）
 
     def __init__(self, params: dict | None = None):
         super().__init__(params)

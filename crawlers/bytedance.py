@@ -12,6 +12,9 @@ class BytedanceCrawler(BaseCrawler):
     """字节跳动招聘站：网关按 TLS 指纹拦截，必须用 curl_cffi 模拟 Chrome 指纹。"""
 
     API = "https://jobs.bytedance.com/api/v1/search/job/posts"
+    PAGE_SIZE_CAP = 100
+    PREFERRED_PAGE_SIZE = 100
+    PARALLEL_PAGES = 6
 
     def fetch_page(self, page: int, page_size: int) -> list[JobItem]:
         if curl_requests is None:

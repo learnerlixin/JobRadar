@@ -8,6 +8,7 @@ class DidiCrawler(BaseCrawler):
     GET /recruit-portal-service/api/job/front/list?page&size，明文 JSON。"""
 
     PAGE_SIZE_CAP = 100
+    PREFERRED_PAGE_SIZE = 100
 
     API = "https://talent.didiglobal.com/recruit-portal-service/api/job/front/list"
 
