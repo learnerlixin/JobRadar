@@ -205,10 +205,14 @@ function updateComboLabel(field) {
 function setComboOptions(field, list, limit) {
   const meta = COMBO_META[field];
   let rows = list.slice(0, limit);
+  if (field === "category") {
+    rows = rows.slice().sort((a, b) =>
+      (a.name === "其他") - (b.name === "其他") || b.count - a.count);
+  }
   if (field === "company") {
     rows = rows.slice().sort((a, b) =>
       ((groupRank.get(a.group) ?? 99) - (groupRank.get(b.group) ?? 99))
-      || ((b.size || 0) - (a.size || 0)) || (b.count - a.count));
+      || (b.count - a.count));
   }
   meta.options = rows;
   updateComboLabel(field);
@@ -276,7 +280,7 @@ function renderRecruitTabs() {
 
 function renderHeroChips(list) {
   $("hero-chips").innerHTML = list.slice().sort((a, b) =>
-    (b.size || 0) - (a.size || 0) || b.count - a.count).slice(0, 8).map((c) =>
+    b.count - a.count).slice(0, 8).map((c) =>
     `<button class="hero-chip" data-company="${esc(c.name)}">${esc(c.name)} <span class="muted">${fmt.format(c.count)}</span></button>`
   ).join("");
 }
@@ -535,9 +539,8 @@ function renderSources() {
     .filter((s) => !q || String(s.company || "").toLowerCase().includes(q))
     .slice()
     .sort((a, b) =>
-      ((b.size || 0) - (a.size || 0))
-      || (a.ok === b.ok ? 0 : a.ok ? 1 : -1)
-      || ((b.total_jobs || 0) - (a.total_jobs || 0)));
+      ((b.total_jobs || 0) - (a.total_jobs || 0))
+      || (a.ok === b.ok ? 0 : a.ok ? 1 : -1));
 
   if (!rows.length) {
     $("sources").innerHTML = '<div class="source"><span class="dot fail"></span><span class="name">没有匹配的数据源</span><span class="count"></span></div>';

@@ -32,6 +32,9 @@ PROXY_URL = ""
 # 每个数据源最多抓取的岗位数（各源全量翻页直到抓满或翻完）
 MAX_JOBS_PER_SOURCE = 30000
 PAGE_SIZE = 50
+# 快速同步：每个源只抓前 N 条，不做下架清理；每 6 小时再跑一次全量
+INCREMENTAL_MAX_JOBS = 100
+FULL_CRAWL_INTERVAL_HOURS = 6
 
 DEFAULT_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",

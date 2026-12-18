@@ -5,7 +5,7 @@ import threading
 from companies import GROUP_ORDER
 from config import COMPANIES, DATA_DIR, DB_PATH
 from models import JobItem, now_str
-from utils import classify_recruit_type, normalize_city
+from utils import classify_recruit_type, normalize_category, normalize_city
 
 _local = threading.local()
 _write_lock = threading.Lock()
@@ -35,6 +35,10 @@ CREATE TABLE IF NOT EXISTS jobs (
 CREATE INDEX IF NOT EXISTS idx_jobs_publish ON jobs(publish_time DESC);
 CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company);
 CREATE INDEX IF NOT EXISTS idx_jobs_first_seen ON jobs(first_seen DESC);
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS source_status (
     source TEXT PRIMARY KEY,
     company TEXT NOT NULL,
@@ -85,7 +89,7 @@ def init_db() -> None:
             conn.commit()
 
 
-def upsert_jobs(items: list[JobItem]) -> tuple[int, int]:
+def upsert_jobs(items: list[JobItem], prune: bool = True) -> tuple[int, int]:
     """批量 upsert 单个数据源的岗位，并清理本轮已下架的岗位。
 
     采用一条 INSERT ... ON CONFLICT DO UPDATE + executemany，避免逐行
@@ -99,9 +103,7 @@ def upsert_jobs(items: list[JobItem]) -> tuple[int, int]:
         item.city = normalize_city(item.city)
         item.recruit_type = classify_recruit_type(
             item.recruit_type, item.title, item.category)
-        if str(item.category or "").strip() in (
-                "社会招聘", "校园招聘", "实习生招聘", "社招", "校招", "实习"):
-            item.category = ""
+        item.category = normalize_category(item.category, item.title)
         rows.append((item.source, item.job_id, item.company, item.title, item.city,
                      item.recruit_type, item.category, item.department, item.education, item.experience,
                      item.description, item.requirement, item.url, item.publish_time,
@@ -127,13 +129,29 @@ def upsert_jobs(items: list[JobItem]) -> tuple[int, int]:
                  fetched_at=excluded.fetched_at""",
             rows,
         )
-        stale = existing - ids
+        stale = (existing - ids) if prune else set()
         if stale:
             cur.executemany("DELETE FROM jobs WHERE source=? AND job_id=?",
                             [(source, jid) for jid in stale])
         conn.commit()
         total = cur.execute("SELECT COUNT(*) FROM jobs WHERE source=?", (source,)).fetchone()[0]
     return len(ids - existing), total
+
+
+def get_meta(key: str, default: str = "") -> str:
+    row = get_conn().execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_meta(key: str, value: str) -> None:
+    with _write_lock:
+        conn = get_conn()
+        conn.execute(
+            "INSERT INTO meta (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, value),
+        )
+        conn.commit()
 
 
 def update_source_status(source: str, company: str, ok: bool, message: str = "",
@@ -206,8 +224,7 @@ def get_facets() -> dict:
     cities = sorted(({"name": k, "count": v} for k, v in city_counter.items()),
                     key=lambda x: -x["count"])
     categories = [dict(r) for r in conn.execute(
-        "SELECT category AS name, COUNT(*) AS count FROM jobs WHERE category NOT IN "
-        "('', '社会招聘', '校园招聘', '实习生招聘', '社招', '校招', '实习') "
+        "SELECT category AS name, COUNT(*) AS count FROM jobs WHERE category != '' "
         "GROUP BY category ORDER BY count DESC LIMIT 80")]
     recruit_types = {r["recruit_type"]: r["count"] for r in conn.execute(
         "SELECT recruit_type, COUNT(*) AS count FROM jobs GROUP BY recruit_type")}
