@@ -19,49 +19,180 @@ def strip_html(text) -> str:
     return "\n".join(ln for ln in lines if ln)
 
 
+# 只保留国内城市：英文写法 -> 中文（国外城市不再转换，直接丢弃）
 CITY_EN_CN = {
     "beijing": "北京", "shanghai": "上海", "shenzhen": "深圳", "guangzhou": "广州",
     "hangzhou": "杭州", "chengdu": "成都", "chongqing": "重庆", "wuhan": "武汉",
-    "xian": "西安", "nanjing": "南京", "hefei": "合肥", "shenyang": "沈阳",
-    "changsha": "长沙", "suzhou": "苏州", "tianjin": "天津", "xiamen": "厦门",
-    "qingdao": "青岛", "dalian": "大连", "zhengzhou": "郑州", "jinan": "济南",
-    "foshan": "佛山", "dongguan": "东莞", "ningbo": "宁波", "wuxi": "无锡",
-    "hong kong": "香港", "taipei": "台北", "singapore": "新加坡", "tokyo": "东京",
-    "osaka": "大阪", "seoul": "首尔", "bangkok": "曼谷", "london": "伦敦",
-    "paris": "巴黎", "seattle": "西雅图", "sydney": "悉尼", "melbourne": "墨尔本",
-    "nantong": "南通", "guilin": "桂林", "zhuhai": "珠海", "sanya": "三亚",
-    "haikou": "海口", "nanchang": "南昌", "changchun": "长春", "harbin": "哈尔滨",
-    "kunming": "昆明", "urumqi": "乌鲁木齐", "hohhot": "呼和浩特", "fukuoka": "福冈",
+    "xian": "西安", "xi'an": "西安", "nanjing": "南京", "hefei": "合肥",
+    "shenyang": "沈阳", "changsha": "长沙", "suzhou": "苏州", "tianjin": "天津",
+    "xiamen": "厦门", "qingdao": "青岛", "dalian": "大连", "zhengzhou": "郑州",
+    "jinan": "济南", "foshan": "佛山", "dongguan": "东莞", "ningbo": "宁波",
+    "wuxi": "无锡", "nantong": "南通", "guilin": "桂林", "zhuhai": "珠海",
+    "sanya": "三亚", "haikou": "海口", "nanchang": "南昌", "changchun": "长春",
+    "harbin": "哈尔滨", "kunming": "昆明", "urumqi": "乌鲁木齐", "hohhot": "呼和浩特",
     "shijiazhuang": "石家庄", "yantai": "烟台", "jishou": "吉首", "huaian": "淮安",
-    "chengmai": "澄迈", "tongren": "铜仁", "hongkong": "香港", "tangshan": "唐山",
-    "baoding": "保定", "langfang": "廊坊", "handan": "邯郸", "qinhuangdao": "秦皇岛",
-    "kuala lumpur": "吉隆坡", "jakarta": "雅加达", "manila": "马尼拉", "hanoi": "河内",
-    "new york": "纽约", "san francisco": "旧金山", "los angeles": "洛杉矶",
-    "frankfurt": "法兰克福", "berlin": "柏林", "madrid": "马德里", "milan": "米兰",
-    "rome": "罗马", "moscow": "莫斯科", "dubai": "迪拜", "abu dhabi": "阿布扎比",
-    "istanbul": "伊斯坦布尔", "toronto": "多伦多", "vancouver": "温哥华",
-    "mexico city": "墨西哥城", "sao paulo": "圣保罗", "buenos aires": "布宜诺斯艾利斯",
-    "cairo": "开罗", "jakarta": "雅加达", "taichung": "台中", "kaohsiung": "高雄",
+    "chengmai": "澄迈", "tongren": "铜仁", "tangshan": "唐山", "baoding": "保定",
+    "langfang": "廊坊", "handan": "邯郸", "qinhuangdao": "秦皇岛",
+    "hong kong": "香港", "hongkong": "香港", "macau": "澳门", "macao": "澳门",
+    "taipei": "台北", "taichung": "台中", "kaohsiung": "高雄",
+}
+
+PROVINCES = {
+    "北京", "天津", "上海", "重庆", "河北", "山西", "辽宁", "吉林", "黑龙江",
+    "江苏", "浙江", "安徽", "福建", "江西", "山东", "河南", "湖北", "湖南",
+    "广东", "海南", "四川", "贵州", "云南", "陕西", "甘肃", "青海", "宁夏",
+    "新疆", "西藏", "广西", "内蒙古", "台湾",
+}
+
+FOREIGN = {
+    "新加坡", "东京", "大阪", "首尔", "曼谷", "伦敦", "巴黎", "西雅图", "悉尼",
+    "墨尔本", "纽约", "旧金山", "洛杉矶", "法兰克福", "柏林", "马德里", "米兰",
+    "罗马", "莫斯科", "迪拜", "阿布扎比", "伊斯坦布尔", "多伦多", "温哥华",
+    "墨西哥城", "圣保罗", "布宜诺斯艾利斯", "开罗", "吉隆坡", "雅加达", "马尼拉",
+    "河内", "福冈", "日本", "美国", "英国", "德国", "法国", "加拿大", "澳大利亚",
+    "印度", "韩国", "马来西亚", "泰国", "越南", "菲律宾", "印度尼西亚", "印尼",
+    "阿联酋", "沙特", "巴西", "墨西哥", "俄罗斯", "荷兰", "西班牙", "意大利",
+    "瑞士", "瑞典", "丹麦", "挪威", "芬兰", "波兰", "爱尔兰", "以色列", "土耳其",
+    "南非", "埃及", "新西兰",
+}
+
+_DISTRICT_SUFFIX = ("新区", "开发区", "高新区", "经开区", "工业园区", "自治县", "自治旗",
+                    "地区", "林区", "街道", "区", "县", "旗", "镇", "乡")
+_SKIP_WORDS = ("国外", "海外", "境外", "全国", "全球", "海内外", "不限", "远程", "多地",
+               "其他", "中国大陆", "总部")
+
+# 县级市 / 市辖区 -> 所属地级市，保证城市只到“市”一级
+COUNTY_CITY = {
+    "昆山": "苏州", "常熟": "苏州", "张家港": "苏州", "太仓": "苏州",
+    "江阴": "无锡", "宜兴": "无锡", "慈溪": "宁波", "余姚": "宁波",
+    "义乌": "金华", "东阳": "金华", "永康": "金华", "兰溪": "金华",
+    "诸暨": "绍兴", "嵊州": "绍兴", "晋江": "泉州", "石狮": "泉州",
+    "顺德": "佛山", "南海": "佛山", "三水": "佛山", "高明": "佛山",
+    "宁乡": "长沙", "浏阳": "长沙", "增城": "广州", "从化": "广州",
+    "新郑": "郑州", "荥阳": "郑州", "长乐": "福州", "福清": "福州",
+    "龙口": "烟台", "莱州": "烟台", "胶州": "青岛", "即墨": "青岛",
+    "平度": "青岛", "莱西": "青岛", "溧阳": "常州", "金坛": "常州",
+    "丹阳": "镇江", "扬中": "镇江", "句容": "镇江", "靖江": "泰州",
+    "泰兴": "泰州", "兴化": "泰州", "海门": "南通", "启东": "南通",
+    "如皋": "南通", "海安": "南通", "温岭": "台州", "临海": "台州",
+    "玉环": "台州", "瑞安": "温州", "乐清": "温州",
+    "余杭": "杭州", "萧山": "杭州", "富阳": "杭州", "临安": "杭州",
+    "宝安": "深圳", "龙岗": "深圳", "龙华": "深圳", "坪山": "深圳", "光明": "深圳",
+    "浦东": "上海", "闵行": "上海", "宝山": "上海", "嘉定": "上海",
+    "松江": "上海", "青浦": "上海", "奉贤": "上海",
+    "通州": "北京", "顺义": "北京", "昌平": "北京", "大兴": "北京",
+    "房山": "北京", "门头沟": "北京",
+    "滨海": "天津", "武清": "天津", "宝坻": "天津", "静海": "天津",
+    "两江": "重庆", "渝北": "重庆", "巴南": "重庆", "北碚": "重庆",
+}
+_MUNICIPALITIES = {"北京", "上海", "天津", "重庆"}
+
+FOREIGN_EN = {
+    "singapore", "tokyo", "osaka", "seoul", "bangkok", "london", "paris", "seattle",
+    "sydney", "melbourne", "new york", "san francisco", "los angeles", "frankfurt",
+    "berlin", "madrid", "milan", "rome", "moscow", "dubai", "abu dhabi", "istanbul",
+    "toronto", "vancouver", "mexico city", "sao paulo", "buenos aires", "cairo",
+    "kuala lumpur", "jakarta", "manila", "hanoi", "fukuoka", "japan", "usa",
+    "united states", "uk", "germany", "france", "canada", "australia", "india",
+    "korea", "malaysia", "thailand", "vietnam", "philippines", "indonesia", "uae",
+    "saudi arabia", "brazil", "mexico", "russia", "netherlands", "spain", "italy",
+    "switzerland", "sweden", "denmark", "norway", "finland", "poland", "ireland",
+    "israel", "turkey", "south africa", "egypt", "new zealand", "remote", "overseas",
 }
 
 
+def _clean_city(part: str) -> str:
+    p = part.strip().strip("-—–· ")
+    if not p:
+        return ""
+    p = re.sub(r"^(中国|china)[-—–·\s]*", "", p, flags=re.I)
+    if not p:
+        return ""
+    if any(w in p for w in _SKIP_WORDS):
+        return ""
+    low = p.lower().replace("_", " ")
+    if low in FOREIGN_EN:
+        return ""
+    en = CITY_EN_CN.get(low)
+    if en:
+        p = en
+    if p in FOREIGN or p.lower() in FOREIGN:
+        return ""
+    if "香港" in p:
+        return "香港"
+    if "澳门" in p:
+        return "澳门"
+    if "台湾" in p:
+        return ""
+    # 去掉“省 / 自治区”前缀，只保留后面的城市
+    for sep in ("自治区", "省"):
+        idx = p.find(sep)
+        if idx >= 0:
+            p = p[idx + len(sep):].lstrip("-—–· ")
+            break
+    if not p:
+        return ""
+    # 取第一个“市”之前的城市名，天然过滤区/县/县级市
+    idx = p.find("市")
+    if idx > 0:
+        return p[:idx].strip("-—–· ")
+    if p in _MUNICIPALITIES:
+        return p
+    if p in PROVINCES or p.endswith(("省", "自治区", "特别行政区")):
+        return ""
+    if p.endswith(_DISTRICT_SUFFIX):
+        return ""
+    # “广东深圳”这类无“市”写法：去掉省名后保留城市
+    for prov in PROVINCES:
+        if p.startswith(prov) and len(p) > len(prov):
+            rest = p[len(prov):].strip("-—–· ")
+            return "" if rest.endswith(_DISTRICT_SUFFIX) else rest
+    if len(p) > 8:
+        return ""
+    return p
+
+
+RECRUIT_TYPES = ("社招", "校招", "实习")
+_RECRUIT_ALIASES = {
+    "社会招聘": "社招", "社招": "社招", "experienced": "社招", "social": "社招",
+    "校园招聘": "校招", "校招": "校招", "campus": "校招", "应届": "校招",
+    "实习生招聘": "实习", "实习": "实习", "intern": "实习", "internship": "实习",
+}
+
+
+def classify_recruit_type(value: str = "", *context: str, default: str = "社招") -> str:
+    """把各平台的招聘类型字段统一成 社招 / 校招 / 实习。
+
+    显式字段优先；没有显式字段时，从标题、职类、描述里推断。
+    """
+    for raw in (value,) + context:
+        text = str(raw or "").strip().lower()
+        if not text:
+            continue
+        for alias, label in _RECRUIT_ALIASES.items():
+            if alias.lower() in text:
+                return label
+    return default
+
+
 def normalize_city(text) -> str:
-    """城市字段归一化：拆分多城市、英文转中文、去“市”后缀、去重。"""
+    """城市归一化：只保留国内、城市一级；去掉省份、区县与国外城市。"""
     if not text:
         return ""
     s = str(text).strip()
     if not s:
         return ""
+    whole = CITY_EN_CN.get(s.lower().replace("_", " "))
+    if whole:
+        return whole
+    if s.lower() in FOREIGN_EN:
+        return ""
     parts: list[str] = []
-    for raw in re.split(r"[,，、;；/|]+", s):
-        part = raw.strip()
-        if not part:
-            continue
-        part = CITY_EN_CN.get(part.lower()) or part
-        if part.endswith("市") and len(part) >= 3:
-            part = part[:-1]
-        if part not in parts:
-            parts.append(part)
+    for raw in re.split(r"[,，、;；/|·\-—–\s]+", s):
+        city = _clean_city(raw)
+        city = COUNTY_CITY.get(city, city)
+        if city and city not in parts:
+            parts.append(city)
     return ",".join(parts)
 
 

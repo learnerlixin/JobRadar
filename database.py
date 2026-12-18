@@ -2,12 +2,15 @@ import os
 import sqlite3
 import threading
 
+from companies import GROUP_ORDER
 from config import COMPANIES, DATA_DIR, DB_PATH
 from models import JobItem, now_str
-from utils import normalize_city
+from utils import classify_recruit_type, normalize_city
 
 _local = threading.local()
 _write_lock = threading.Lock()
+_GROUP_BY_NAME = {c["name"]: c.get("group", "其他") for c in COMPANIES}
+_SIZE_BY_NAME = {c["name"]: c.get("size", 1000) for c in COMPANIES}
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -16,6 +19,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     company TEXT NOT NULL,
     title TEXT NOT NULL,
     city TEXT DEFAULT '',
+    recruit_type TEXT DEFAULT '社招',
     category TEXT DEFAULT '',
     department TEXT DEFAULT '',
     education TEXT DEFAULT '',
@@ -64,6 +68,14 @@ def init_db() -> None:
         for col in ("education", "experience"):
             if col not in cols:
                 conn.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT DEFAULT ''")
+        if "recruit_type" not in cols:
+            conn.execute("ALTER TABLE jobs ADD COLUMN recruit_type TEXT DEFAULT '社招'")
+            # 旧库没有类型字段，先按标题粗分，后续抓取会用平台字段覆盖
+            conn.execute("""UPDATE jobs SET recruit_type = CASE
+                WHEN title LIKE '%实习%' THEN '实习'
+                WHEN title LIKE '%校招%' OR title LIKE '%校园%' OR title LIKE '%应届%'
+                     OR title LIKE '%管培生%' THEN '校招'
+                ELSE '社招' END""")
         conn.commit()
         # 清理已禁用/已移除数据源的状态残留，避免前端误展示“抓取失败”
         enabled = [c["key"] for c in COMPANIES if c.get("enabled", True)]
@@ -85,8 +97,13 @@ def upsert_jobs(items: list[JobItem]) -> tuple[int, int]:
     rows = []
     for item in items:
         item.city = normalize_city(item.city)
+        item.recruit_type = classify_recruit_type(
+            item.recruit_type, item.title, item.category)
+        if str(item.category or "").strip() in (
+                "社会招聘", "校园招聘", "实习生招聘", "社招", "校招", "实习"):
+            item.category = ""
         rows.append((item.source, item.job_id, item.company, item.title, item.city,
-                     item.category, item.department, item.education, item.experience,
+                     item.recruit_type, item.category, item.department, item.education, item.experience,
                      item.description, item.requirement, item.url, item.publish_time,
                      item.fetched_at, item.fetched_at))
     ids = {item.job_id for item in items}
@@ -96,12 +113,13 @@ def upsert_jobs(items: list[JobItem]) -> tuple[int, int]:
         existing = {r[0] for r in cur.execute(
             "SELECT job_id FROM jobs WHERE source=?", (source,))}
         cur.executemany(
-            """INSERT INTO jobs (source, job_id, company, title, city, category, department,
-               education, experience, description, requirement, url, publish_time,
+            """INSERT INTO jobs (source, job_id, company, title, city, recruit_type, category,
+               department, education, experience, description, requirement, url, publish_time,
                first_seen, fetched_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(source, job_id) DO UPDATE SET
                  company=excluded.company, title=excluded.title, city=excluded.city,
+                 recruit_type=excluded.recruit_type,
                  category=excluded.category, department=excluded.department,
                  education=excluded.education, experience=excluded.experience,
                  description=excluded.description, requirement=excluded.requirement,
@@ -141,7 +159,8 @@ def update_source_status(source: str, company: str, ok: bool, message: str = "",
 
 
 def query_jobs(keyword: str = "", company: str = "", city: str = "", category: str = "",
-               order: str = "publish", page: int = 1, page_size: int = 20) -> tuple[list[dict], int]:
+               recruit_type: str = "", order: str = "publish",
+               page: int = 1, page_size: int = 20) -> tuple[list[dict], int]:
     where, params = [], []
     if keyword:
         like = f"%{keyword}%"
@@ -156,6 +175,9 @@ def query_jobs(keyword: str = "", company: str = "", city: str = "", category: s
     if category:
         where.append("category LIKE ?")
         params.append(f"%{category}%")
+    if recruit_type:
+        where.append("recruit_type = ?")
+        params.append(recruit_type)
     clause = (" WHERE " + " AND ".join(where)) if where else ""
     conn = get_conn()
     total = conn.execute("SELECT COUNT(*) FROM jobs" + clause, params).fetchone()[0]
@@ -169,8 +191,12 @@ def query_jobs(keyword: str = "", company: str = "", city: str = "", category: s
 
 def get_facets() -> dict:
     conn = get_conn()
-    companies = [dict(r) for r in conn.execute(
-        "SELECT company AS name, COUNT(*) AS count FROM jobs GROUP BY company ORDER BY count DESC")]
+    companies = []
+    for r in conn.execute("SELECT company AS name, COUNT(*) AS count FROM jobs GROUP BY company ORDER BY count DESC"):
+        row = dict(r)
+        row["group"] = _GROUP_BY_NAME.get(row["name"], "其他")
+        row["size"] = _SIZE_BY_NAME.get(row["name"], 1000)
+        companies.append(row)
     city_counter: dict[str, int] = {}
     for (city,) in conn.execute("SELECT city FROM jobs"):
         for part in str(city or "").split(","):
@@ -180,14 +206,23 @@ def get_facets() -> dict:
     cities = sorted(({"name": k, "count": v} for k, v in city_counter.items()),
                     key=lambda x: -x["count"])
     categories = [dict(r) for r in conn.execute(
-        "SELECT category AS name, COUNT(*) AS count FROM jobs WHERE category != '' GROUP BY category ORDER BY count DESC LIMIT 80")]
-    return {"companies": companies, "cities": cities, "categories": categories}
+        "SELECT category AS name, COUNT(*) AS count FROM jobs WHERE category NOT IN "
+        "('', '社会招聘', '校园招聘', '实习生招聘', '社招', '校招', '实习') "
+        "GROUP BY category ORDER BY count DESC LIMIT 80")]
+    recruit_types = {r["recruit_type"]: r["count"] for r in conn.execute(
+        "SELECT recruit_type, COUNT(*) AS count FROM jobs GROUP BY recruit_type")}
+    return {"companies": companies, "cities": cities, "categories": categories,
+            "recruit_types": recruit_types, "groups": GROUP_ORDER}
 
 
 def get_stats() -> dict:
     conn = get_conn()
     total = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
-    sources = [dict(r) for r in conn.execute("SELECT * FROM source_status ORDER BY company")]
+    sources = []
+    for r in conn.execute("SELECT * FROM source_status ORDER BY company"):
+        row = dict(r)
+        row["size"] = _SIZE_BY_NAME.get(row["company"], 1000)
+        sources.append(row)
     last_update = ""
     for s in sources:
         if s.get("last_run") and s["last_run"] > last_update:

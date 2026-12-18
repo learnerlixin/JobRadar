@@ -13,6 +13,7 @@ class JobItem:
     job_id: str
     title: str
     city: str = ""
+    recruit_type: str = ""
     category: str = ""
     department: str = ""
     education: str = ""

@@ -1,6 +1,6 @@
 from crawlers.base import BaseCrawler
 from models import JobItem
-from utils import extract_edu, extract_exp, normalize_time, strip_html
+from utils import classify_recruit_type, extract_edu, extract_exp, normalize_time, strip_html
 
 
 class CtripCrawler(BaseCrawler):
@@ -32,6 +32,7 @@ class CtripCrawler(BaseCrawler):
                 source=self.name, company=self.company, job_id=jid,
                 title=p.get("jobTitle") or "",
                 city=p.get("cityName") or p.get("city") or "",
+                recruit_type=classify_recruit_type(kind, p.get("jobTitle") or ""),
                 category=kind or p.get("jobFamilyGroupName") or "",
                 department=p.get("buName") or "",
                 education=extract_edu(p.get("requirements"), p.get("duty")),

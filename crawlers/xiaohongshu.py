@@ -43,6 +43,7 @@ class XiaohongshuCrawler(BaseCrawler):
                 source=self.name, company=self.company, job_id=jid,
                 title=p.get("positionName") or "",
                 city=p.get("workplace") or "",
+                recruit_type="校招" if self.recruit_type == "campus" else "社招",
                 category=p.get("jobType") or "",
                 department=p.get("jobProjectName") or "",
                 education=extract_edu(req, desc),

@@ -1,4 +1,4 @@
-﻿import re
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
@@ -12,7 +12,10 @@ class WorkdayCrawler(BaseCrawler):
     1) POST /wday/cxs/{tenant}/{site}/jobs 拿列表（limit/offset，单页上限 20）；
     2) GET  /wday/cxs/{tenant}/{site}{externalPath} 拿详情（职责描述/要求）。"""
 
+    USE_PROXY = True
     PAGE_SIZE_CAP = 20
+    # 详情需要逐条请求；多个 Workday 源会并行跑，页内再并发太高会拖垮连接
+    PARALLEL_PAGES = 1
 
     def __init__(self, params: dict | None = None):
         super().__init__(params)
@@ -55,7 +58,7 @@ class WorkdayCrawler(BaseCrawler):
         if not tasks:
             return []
         # 详情接口逐个请求，并发拉取（列表页只返回摘要，描述必须逐条取）
-        with ThreadPoolExecutor(max_workers=min(16, len(tasks))) as pool:
+        with ThreadPoolExecutor(max_workers=min(6, len(tasks))) as pool:
             return list(pool.map(lambda t: self._build_item(t[0], t[1], t[2]), tasks))
 
     def _build_item(self, path: str, title: str, locations: str) -> JobItem:

@@ -1,3 +1,6 @@
+import threading
+
+from config import PROXY_URL, USE_SYSTEM_PROXY
 from crawlers.base import BaseCrawler
 from models import JobItem
 from utils import extract_edu, extract_exp, normalize_time, pick_names, strip_html
@@ -16,6 +19,20 @@ class BytedanceCrawler(BaseCrawler):
     PREFERRED_PAGE_SIZE = 100
     PARALLEL_PAGES = 6
 
+    def __init__(self, params: dict | None = None) -> None:
+        super().__init__(params)
+        self._local = threading.local()
+
+    def _session(self):
+        sess = getattr(self._local, "session", None)
+        if sess is None:
+            sess = curl_requests.Session(impersonate="chrome124")
+            sess.trust_env = bool(USE_SYSTEM_PROXY or PROXY_URL)
+            sess.proxies = ({"http": PROXY_URL, "https": PROXY_URL}
+                            if PROXY_URL else {})
+            self._local.session = sess
+        return sess
+
     def fetch_page(self, page: int, page_size: int) -> list[JobItem]:
         if curl_requests is None:
             raise RuntimeError("缺少 curl_cffi 依赖（pip install curl_cffi），无法抓取字节招聘站")
@@ -29,9 +46,8 @@ class BytedanceCrawler(BaseCrawler):
         data = None
         for _ in range(3):
             try:
-                resp = curl_requests.post(
-                    self.API, json=body, impersonate="chrome124", timeout=25,
-                    proxies={},
+                resp = self._session().post(
+                    self.API, json=body, timeout=25,
                     headers={"Referer": "https://jobs.bytedance.com/experienced/positions"},
                 )
                 data = resp.json().get("data") or {}

@@ -1,11 +1,12 @@
-﻿import time
+import time
 from abc import ABC, abstractmethod
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
 from requests.adapters import HTTPAdapter
 
-from config import DEFAULT_HEADERS, PAGE_CONCURRENCY, PAGE_DELAY, REQUEST_RETRIES, REQUEST_TIMEOUT
+from config import (DEFAULT_HEADERS, PAGE_CONCURRENCY, PAGE_DELAY, PROXY_URL,
+                    REQUEST_RETRIES, REQUEST_TIMEOUT, USE_SYSTEM_PROXY)
 from models import JobItem
 
 
@@ -18,12 +19,17 @@ class BaseCrawler(ABC):
     PREFERRED_PAGE_SIZE = 0
     # 单源并发翻页窗口；0 表示使用 config.PAGE_CONCURRENCY
     PARALLEL_PAGES = 0
+    # 海外站点是否允许走系统代理（国内站点默认直连，避免代理软件干扰）
+    USE_PROXY = False
 
     def __init__(self, params: dict | None = None):
         self.params = params or {}
         self.session = requests.Session()
         self.session.headers.update(DEFAULT_HEADERS)
-        self.session.trust_env = False
+        follow_proxy = bool(USE_SYSTEM_PROXY or self.USE_PROXY or PROXY_URL)
+        self.session.trust_env = follow_proxy
+        self.session.proxies = ({"http": PROXY_URL, "https": PROXY_URL}
+                                if PROXY_URL else {})
         # 翻页与详情都可能并发，放宽连接池避免反复重建连接
         adapter = HTTPAdapter(pool_connections=64, pool_maxsize=128, max_retries=0)
         self.session.mount("http://", adapter)

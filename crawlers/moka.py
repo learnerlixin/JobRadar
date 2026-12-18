@@ -8,7 +8,7 @@ from Crypto.Util.Padding import unpad
 
 from crawlers.base import BaseCrawler
 from models import JobItem
-from utils import extract_edu, extract_exp, normalize_time, strip_html
+from utils import classify_recruit_type, extract_edu, extract_exp, normalize_time, strip_html
 
 
 class MokaCrawler(BaseCrawler):
@@ -23,6 +23,8 @@ class MokaCrawler(BaseCrawler):
         if not self.page_url or not self.org_id:
             raise RuntimeError("moka 爬虫需要在 params 中配置 page_url 和 org_id")
         self.base = re.match(r"(https?://[^/]+)", self.page_url).group(1)
+        self.default_recruit = ("校招" if "campus" in self.page_url.lower()
+                                else "社招")
         self._aes_iv: str | None = None
         self._site_id = None
 
@@ -70,6 +72,9 @@ class MokaCrawler(BaseCrawler):
                 source=self.name, company=self.company, job_id=jid,
                 title=p.get("title") or "",
                 city=",".join(dict.fromkeys(cities)),
+                recruit_type=classify_recruit_type(
+                    p.get("commitment") or "", p.get("jobType") or "",
+                    p.get("title") or "", default=self.default_recruit),
                 category=p.get("commitment") or "",
                 department="",
                 education=extract_edu(req, desc),

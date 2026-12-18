@@ -57,6 +57,7 @@ class BilibiliCrawler(BaseCrawler):
                 source=self.name, company=self.company, job_id=jid,
                 title=p.get("positionName") or "",
                 city=p.get("workLocation") or "",
+                recruit_type="校招" if self.recruit_type == "campus" else "社招",
                 category=p.get("positionTypeName") or "",
                 department=p.get("postCodeName") or "",
                 education=extract_edu(p.get("positionDescription")),

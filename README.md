@@ -2,11 +2,11 @@
 
 # Job Radar
 
-**大厂招聘雷达 · 把散落在 100+ 个官网的岗位，收进一个页面**
+**大厂招聘雷达 · 把散落在 130+ 个官网的岗位，收进一个页面**
 
-![数据源](https://img.shields.io/badge/sources-103-22d3ee?style=flat-square)
-![在招职位](https://img.shields.io/badge/jobs-42k%2B-8b5cf6?style=flat-square)
-![全量同步](https://img.shields.io/badge/full%20sync-~80s-34d399?style=flat-square)
+![数据源](https://img.shields.io/badge/sources-134-22d3ee?style=flat-square)
+![在招职位](https://img.shields.io/badge/jobs-54k%2B-8b5cf6?style=flat-square)
+![全量同步](https://img.shields.io/badge/full%20sync-~2min-34d399?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)
 
 </div>
@@ -15,14 +15,16 @@
 
 ## 简介
 
-Job Radar 直接对接各公司**官方招聘系统**（自建官网 / Moka / 飞书招聘 / Workday / Amazon Jobs），抓取职位后存入本地 SQLite，提供一个可搜索、可筛选、自动更新的 Web 界面。不抓第三方招聘平台，不做登录墙绕过。
+Job Radar 直接对接各公司**官方招聘系统**（自建官网 / Moka / 飞书招聘 / 北森 / 大易 / Workday / Amazon Jobs），抓取职位后存入本地 SQLite，提供一个可搜索、可筛选、自动更新的 Web 界面。不抓第三方招聘平台，不做登录墙绕过。
 
-- **103 个数据源**：腾讯、阿里、字节、京东、网易、快手、小米、蔚来、理想、大疆、Shopee、英伟达、辉瑞等
-- **一个页面查全部**：关键词、公司、城市、职类叠加筛选；学历 / 年限直接显示在卡片上
+- **134 个数据源**：腾讯、阿里、字节、京东、网易、快手、小米、蔚来、理想、大疆、Shopee、英伟达、辉瑞等
+- **一个页面查全部**：关键词、公司、城市、职类叠加筛选；公司下拉按类型分组、数据源按公司规模排序；学历 / 年限直接显示在卡片上
+- **城市只保留国内城市级**：省份、区县、海外地点统一清理，避免筛选列表被脏值撑爆
 - **官方投递**：详情弹窗展示完整 JD，一键跳转官网或复制投递链接
 - **自动同步**：启动抓一轮，之后每 30 分钟增量更新；顶部可手动触发
 - **自动去重与下架**：主键 `(source, job_id)` upsert，官网撤下的岗位自动清理
-- **全量约 80 秒**：16 源并发 + 单源多页并发 + 批量写库（初版约 8 分钟）
+- **单源上限 3 万**：`MAX_JOBS_PER_SOURCE = 30000`，头部公司不再被 1 万条截断
+- **代理友好**：抓取默认绕过系统代理，开着代理软件也不会导致同步失败
 
 ## 快速开始
 
@@ -46,8 +48,10 @@ python tools/verify_sources.py tencent nio --all
 | 采集方式 | 数量 | 代表公司 |
 | --- | ---: | --- |
 | 自建官网 | 12 | 腾讯、阿里巴巴、字节跳动、京东、网易、快手、携程、哔哩哔哩、vivo、OPPO、滴滴、小红书 |
-| Moka 招聘 SaaS | 53 | 知乎、搜狐、新浪、SHEIN、Shopee、大疆、金山办公、吉利、中兴、微众银行、东方财富、鹰角 |
-| 飞书招聘 SaaS | 22 | 小米、蔚来、小鹏、理想汽车、得物、商汤、Momenta、零一万物、极兔、霸王茶姬、自如、海底捞 |
+| Moka 招聘 SaaS | 57 | 知乎、搜狐、新浪、SHEIN、Shopee、大疆、金山办公、吉利、中兴、微众银行、东方财富、鹰角 |
+| 飞书招聘 SaaS | 23 | 小米、蔚来、小鹏、理想汽车、得物、商汤、Momenta、零一万物、极兔、霸王茶姬、自如、海底捞 |
+| 北森 Beisen | 23 | 三一、科大讯飞、中国人保、京东方、歌尔、荣耀、中信银行等 |
+| 大易 Dayee | 3 | 招商局集团、长江证券、中国移动等 |
 | Workday | 15 | 英伟达、Salesforce、Adobe、HP、PayPal、Visa、Mastercard、3M、辉瑞、阿斯利康、赛诺菲、联合利华 |
 | Amazon Jobs | 1 | 亚马逊（中国区） |
 
@@ -59,7 +63,7 @@ python tools/verify_sources.py tencent nio --all
 companies.py  公司注册表
       │
       ▼
-crawlers/     自建官网 · Moka · 飞书 · Workday · Amazon
+crawlers/     自建官网 · Moka · 飞书 · 北森 · 大易 · Workday · Amazon
       │       16 源并发 + 单源多页并发
       ▼
 SQLite(WAL)   jobs / source_status，批量 upsert + 下架清理
@@ -83,7 +87,9 @@ Web UI        原生 HTML/CSS/JS，无构建步骤
 | `PAGE_CONCURRENCY` | `4` | 单源并发翻页窗口 |
 | `PAGE_DELAY` | `0.1` | 每批翻页之间的间隔（秒） |
 | `PAGE_SIZE` | `50` | 全局每页条数（各源可放大：Moka 50 / 飞书 100 / Amazon 100） |
+| `MAX_JOBS_PER_SOURCE` | `30000` | 单个数据源最多抓取条数 |
 | `REQUEST_TIMEOUT` / `REQUEST_RETRIES` | `15` / `2` | 请求超时（秒）/ 重试次数 |
+| `USE_SYSTEM_PROXY` / `PROXY_URL` | `False` / `""` | 国内源是否跟随系统代理；Workday / Amazon 会自动跟随；需要强制全部走代理时把 `PROXY_URL` 填成 `http://127.0.0.1:7890` |
 
 </details>
 
@@ -103,11 +109,12 @@ Web UI        原生 HTML/CSS/JS，无构建步骤
 <summary><b>项目结构</b></summary>
 
 ```text
-companies.py          公司注册表（自建 / Moka / 飞书 / Workday / Amazon）
+companies.py          公司注册表（自建 / Moka / 飞书 / 北森 / 大易 / Workday / Amazon）
 config.py             端口、并发、超时等运行参数
 crawlers/
   base.py             BaseCrawler：并发翻页、重试、连接池
   moka.py / feishu.py 平台级适配器（AES 解密 / CSRF 令牌）
+  beisen.py / dayee.py 北森、大易平台级适配器
   workday.py          Workday CXS（列表 + 详情并发）
   amazon.py           amazon.jobs 公开 API
   tencent.py ...      各家自建官网适配器

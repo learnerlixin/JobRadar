@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#070a12">
 <title>Job Radar · 大厂招聘实时聚合</title>
-<link rel="stylesheet" href="/static/style.css?v=5">
+<link rel="stylesheet" href="/static/style.css?v=8">
 </head>
 <body>
 <div class="bg-fx" aria-hidden="true">
@@ -54,7 +54,7 @@
     <div class="stat">
       <span class="stat-label">覆盖城市</span>
       <strong class="stat-value" id="stat-cities">--</strong>
-      <span class="stat-foot">含海外城市</span>
+      <span class="stat-foot">国内城市级</span>
     </div>
     <div class="stat stat-time">
       <span class="stat-label">最近同步</span>
@@ -72,18 +72,39 @@
       <kbd>/</kbd>
     </div>
     <div class="selects">
-      <label class="select-wrap">
-        <span>公司</span>
-        <select id="sel-company"><option value="">全部公司</option></select>
-      </label>
-      <label class="select-wrap">
-        <span>城市</span>
-        <select id="sel-city"><option value="">全部城市</option></select>
-      </label>
-      <label class="select-wrap">
-        <span>职类</span>
-        <select id="sel-category"><option value="">全部职类</option></select>
-      </label>
+      <div class="combo" id="combo-company" data-field="company">
+        <button type="button" class="combo-btn" aria-haspopup="listbox" aria-expanded="false">
+          <span class="combo-caption">公司</span>
+          <span class="combo-value">全部公司</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="combo-pop" hidden>
+          <div class="combo-search"><input type="search" placeholder="搜索公司…" autocomplete="off"></div>
+          <div class="combo-list" role="listbox"></div>
+        </div>
+      </div>
+      <div class="combo" id="combo-city" data-field="city">
+        <button type="button" class="combo-btn" aria-haspopup="listbox" aria-expanded="false">
+          <span class="combo-caption">城市</span>
+          <span class="combo-value">全部城市</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="combo-pop" hidden>
+          <div class="combo-search"><input type="search" placeholder="搜索城市…" autocomplete="off"></div>
+          <div class="combo-list" role="listbox"></div>
+        </div>
+      </div>
+      <div class="combo" id="combo-category" data-field="category">
+        <button type="button" class="combo-btn" aria-haspopup="listbox" aria-expanded="false">
+          <span class="combo-caption">职类</span>
+          <span class="combo-value">全部职类</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="combo-pop" hidden>
+          <div class="combo-search"><input type="search" placeholder="搜索职类…" autocomplete="off"></div>
+          <div class="combo-list" role="listbox"></div>
+        </div>
+      </div>
     </div>
     <button id="btn-clear" class="btn btn-ghost" title="清空所有筛选条件">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg>
@@ -100,9 +121,17 @@
           <h2 class="list-title">职位列表</h2>
           <p class="result-meta" id="result-meta">正在加载…</p>
         </div>
-        <div class="sort-tabs" id="sort-tabs" role="tablist" aria-label="排序方式">
-          <button class="sort-tab active" data-order="publish" role="tab">最新发布</button>
-          <button class="sort-tab" data-order="found" role="tab">最新抓取</button>
+        <div class="list-tools">
+          <div class="recruit-tabs" id="recruit-tabs" role="tablist" aria-label="招聘类型">
+            <button class="recruit-tab active" data-recruit="社招" role="tab">社招</button>
+            <button class="recruit-tab" data-recruit="校招" role="tab">校招</button>
+            <button class="recruit-tab" data-recruit="实习" role="tab">实习</button>
+            <button class="recruit-tab" data-recruit="全部" role="tab">全部</button>
+          </div>
+          <div class="sort-tabs" id="sort-tabs" role="tablist" aria-label="排序方式">
+            <button class="sort-tab active" data-order="publish" role="tab">最新发布</button>
+            <button class="sort-tab" data-order="found" role="tab">最新抓取</button>
+          </div>
         </div>
       </div>
 
@@ -144,6 +173,6 @@
 
 <div id="toast" class="toast" role="status"></div>
 
-<script src="/static/app.js?v=5"></script>
+<script src="/static/app.js?v=8"></script>
 </body>
 </html>

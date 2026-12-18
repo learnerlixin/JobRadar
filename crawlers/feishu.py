@@ -65,10 +65,15 @@ class FeishuCrawler(BaseCrawler):
                 category = f"{parent}/{leaf}" if parent and leaf else (leaf or parent)
             desc = strip_html(p.get("description") or "")
             req = strip_html(p.get("requirement") or "")
+            rt = p.get("recruit_type") or {}
+            rt_name = ""
+            if isinstance(rt, dict):
+                rt_name = ((rt.get("parent") or {}).get("name") or rt.get("name") or "")
             items.append(JobItem(
                 source=self.name, company=self.company, job_id=jid,
                 title=p.get("title") or "",
                 city=",".join(dict.fromkeys(cities)),
+                recruit_type=rt_name,
                 category=category,
                 department="",
                 education=extract_edu(desc, req),

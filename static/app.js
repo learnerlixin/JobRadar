@@ -1,4 +1,4 @@
-﻿const $ = (id) => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat("zh-CN");
 
 const state = {
@@ -6,6 +6,7 @@ const state = {
   company: "",
   city: "",
   category: "",
+  recruit: "社招",
   order: "publish",
   page: 1,
   pageSize: 20,
@@ -19,7 +20,13 @@ const FILTERS = [
   ["category", "职类"],
 ];
 
-let facets = { companies: [], cities: [], categories: [] };
+let facets = { companies: [], cities: [], categories: [], groups: [] };
+const COMBO_META = {
+  company: { empty: "全部公司", options: [] },
+  city: { empty: "全部城市", options: [] },
+  category: { empty: "全部职类", options: [] },
+};
+let groupRank = new Map();
 let currentItems = [];
 let sourceRows = [];
 let statsData = null;
@@ -94,6 +101,7 @@ function readURL() {
   state.company = p.get("company") || "";
   state.city = p.get("city") || "";
   state.category = p.get("category") || "";
+  state.recruit = p.get("recruit") || "社招";
   state.order = p.get("order") === "found" ? "found" : "publish";
   state.page = Math.max(1, parseInt(p.get("page"), 10) || 1);
 }
@@ -104,6 +112,7 @@ function syncURL() {
   if (state.company) p.set("company", state.company);
   if (state.city) p.set("city", state.city);
   if (state.category) p.set("category", state.category);
+  if (state.recruit !== "社招") p.set("recruit", state.recruit);
   if (state.order !== "publish") p.set("order", state.order);
   if (state.page > 1) p.set("page", String(state.page));
   const qs = p.toString();
@@ -112,45 +121,162 @@ function syncURL() {
 
 function syncControls() {
   $("keyword").value = state.keyword;
-  $("sel-company").value = state.company;
-  $("sel-city").value = state.city;
-  $("sel-category").value = state.category;
+  Object.keys(COMBO_META).forEach(updateComboLabel);
+  document.querySelectorAll(".recruit-tab").forEach((el) => {
+    el.classList.toggle("active", el.dataset.recruit === state.recruit);
+  });
   document.querySelectorAll(".sort-tab").forEach((el) => {
     el.classList.toggle("active", el.dataset.order === state.order);
   });
   renderActiveFilters();
 }
 
-/* ---------- facets ---------- */
+/* ---------- custom dropdown ---------- */
 
-function fillSelect(id, field, list, label, limit) {
-  const sel = $(id);
-  const rows = list.slice(0, limit);
-  const cur = state[field];
-  if (cur && !rows.some((x) => x.name === cur)) rows.unshift({ name: cur, count: "" });
-  sel.innerHTML = `<option value="">${label}</option>` + rows.map((f) =>
-    `<option value="${esc(f.name)}">${esc(f.name)}${f.count !== "" ? ` (${fmt.format(f.count)})` : ""}</option>`
-  ).join("");
-  sel.value = cur;
+function setupCombos() {
+  Object.keys(COMBO_META).forEach((field) => {
+    const el = $("combo-" + field);
+    const meta = COMBO_META[field];
+    meta.el = el;
+    meta.btn = el.querySelector(".combo-btn");
+    meta.valueEl = el.querySelector(".combo-value");
+    meta.pop = el.querySelector(".combo-pop");
+    meta.search = el.querySelector(".combo-search input");
+    meta.list = el.querySelector(".combo-list");
+
+    meta.btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (el.classList.contains("open")) closeCombos();
+      else openCombo(field);
+    });
+    meta.search.addEventListener("input", () => renderComboList(field));
+    meta.search.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { closeCombos(); return; }
+      if (e.key === "Enter") {
+        const first = meta.list.querySelector(".combo-opt");
+        if (first) {
+          applyFilter(field, first.dataset.value);
+          closeCombos();
+        }
+      }
+    });
+    meta.list.addEventListener("click", (e) => {
+      const opt = e.target.closest(".combo-opt");
+      if (!opt) return;
+      applyFilter(field, opt.dataset.value);
+      closeCombos();
+    });
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".combo")) closeCombos();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeCombos();
+  });
 }
+
+function openCombo(field) {
+  closeCombos();
+  const meta = COMBO_META[field];
+  meta.el.classList.add("open");
+  meta.btn.setAttribute("aria-expanded", "true");
+  meta.pop.hidden = false;
+  meta.search.value = "";
+  renderComboList(field);
+  setTimeout(() => meta.search.focus(), 0);
+}
+
+function closeCombos() {
+  Object.values(COMBO_META).forEach((meta) => {
+    if (!meta.el) return;
+    meta.el.classList.remove("open");
+    if (meta.btn) meta.btn.setAttribute("aria-expanded", "false");
+    if (meta.pop) meta.pop.hidden = true;
+  });
+}
+
+function updateComboLabel(field) {
+  const meta = COMBO_META[field];
+  if (!meta.valueEl) return;
+  meta.valueEl.textContent = state[field] || meta.empty;
+  meta.valueEl.classList.toggle("filled", !!state[field]);
+}
+
+function setComboOptions(field, list, limit) {
+  const meta = COMBO_META[field];
+  let rows = list.slice(0, limit);
+  if (field === "company") {
+    rows = rows.slice().sort((a, b) =>
+      ((groupRank.get(a.group) ?? 99) - (groupRank.get(b.group) ?? 99))
+      || ((b.size || 0) - (a.size || 0)) || (b.count - a.count));
+  }
+  meta.options = rows;
+  updateComboLabel(field);
+}
+
+function optionHTML(field, value, label, count) {
+  const selected = (state[field] || "") === value ? " selected" : "";
+  return `<button type="button" class="combo-opt${selected}" data-value="${esc(value)}">
+    <span>${esc(label)}</span>${count ? `<em>${count}</em>` : ""}
+  </button>`;
+}
+
+function renderComboList(field) {
+  const meta = COMBO_META[field];
+  const q = meta.search.value.trim().toLowerCase();
+  let rows = meta.options.filter((o) => !q || String(o.name).toLowerCase().includes(q));
+  let html = "";
+  if (!q) html += optionHTML(field, "", meta.empty, "");
+  if (field === "company" && !q) {
+    let last = "";
+    rows.forEach((o) => {
+      if (o.group && o.group !== last) {
+        html += `<div class="combo-group">${esc(o.group)}</div>`;
+        last = o.group;
+      }
+      html += optionHTML(field, o.name, o.name, fmt.format(o.count));
+    });
+  } else {
+    rows.slice(0, 400).forEach((o) => {
+      html += optionHTML(field, o.name, o.name, fmt.format(o.count));
+    });
+  }
+  if (!rows.length) html = '<div class="combo-empty">没有匹配项</div>';
+  meta.list.innerHTML = html;
+}
+
+/* ---------- facets ---------- */
 
 async function loadFacets() {
   try {
     const resp = await fetch("/api/facets");
     if (!resp.ok) throw new Error("facets");
     facets = await resp.json();
-    fillSelect("sel-company", "company", facets.companies, "全部公司", 9999);
-    fillSelect("sel-city", "city", facets.cities, "全部城市", 80);
-    fillSelect("sel-category", "category", facets.categories, "全部职类", 80);
+    groupRank = new Map((facets.groups || []).map((g, i) => [g, i]));
+    setComboOptions("company", facets.companies, 9999);
+    setComboOptions("city", facets.cities, 300);
+    setComboOptions("category", facets.categories, 300);
     $("stat-cities").textContent = fmt.format(facets.cities.length);
-    renderHeroChips(facets.companies.slice(0, 8));
+    renderRecruitTabs();
+    renderHeroChips(facets.companies);
   } catch (e) {
     /* 侧栏与筛选保留旧数据 */
   }
 }
 
+function renderRecruitTabs() {
+  const counts = facets.recruit_types || {};
+  const all = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  document.querySelectorAll(".recruit-tab").forEach((el) => {
+    const key = el.dataset.recruit;
+    const n = key === "全部" ? all : (counts[key] || 0);
+    el.innerHTML = `${key}<em>${fmt.format(n)}</em>`;
+  });
+}
+
 function renderHeroChips(list) {
-  $("hero-chips").innerHTML = list.map((c) =>
+  $("hero-chips").innerHTML = list.slice().sort((a, b) =>
+    (b.size || 0) - (a.size || 0) || b.count - a.count).slice(0, 8).map((c) =>
     `<button class="hero-chip" data-company="${esc(c.name)}">${esc(c.name)} <span class="muted">${fmt.format(c.count)}</span></button>`
   ).join("");
 }
@@ -213,6 +339,7 @@ function renderJobs(items) {
     const hue = hueOf(j.company);
     const snippet = oneLine(j.description || j.requirement);
     const badges = [
+      j.recruit_type ? `<span class="badge-type">${esc(j.recruit_type)}</span>` : "",
       j.education ? `<span class="badge-req">🎓 ${esc(j.education)}</span>` : "",
       j.experience ? `<span class="badge-req">⏱ ${esc(j.experience)}</span>` : "",
     ].join("");
@@ -246,7 +373,9 @@ async function loadJobs() {
 
   const params = new URLSearchParams({
     keyword: state.keyword, company: state.company, city: state.city,
-    category: state.category, order: state.order,
+    category: state.category,
+    recruit_type: state.recruit === "全部" ? "" : state.recruit,
+    order: state.order,
     page: state.page, page_size: state.pageSize,
   });
 
@@ -282,7 +411,7 @@ async function loadJobs() {
 
 function updateResultMeta(total, page, pageSize) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const filtered = FILTERS.some(([key]) => state[key]);
+  const filtered = FILTERS.some(([key]) => state[key]) || state.recruit !== "全部";
   $("result-meta").innerHTML = `共 <strong>${fmt.format(total)}</strong> 个职位　·　第 ${page} / ${pages} 页${filtered ? "（已筛选）" : ""}`;
 }
 
@@ -339,6 +468,7 @@ function openJob(job) {
         <span class="modal-company">${esc(job.company)}</span>
         <h2 class="modal-title" id="modal-title">${esc(job.title)}</h2>
         <div class="modal-sub">
+          ${job.recruit_type ? `<span class="badge-type">${esc(job.recruit_type)}</span>` : ""}
           ${job.education ? `<span class="badge-req">🎓 ${esc(job.education)}</span>` : ""}
           ${job.experience ? `<span class="badge-req">⏱ ${esc(job.experience)}</span>` : ""}
         </div>
@@ -404,7 +534,10 @@ function renderSources() {
   const rows = sourceRows
     .filter((s) => !q || String(s.company || "").toLowerCase().includes(q))
     .slice()
-    .sort((a, b) => (a.ok === b.ok ? String(a.company).localeCompare(String(b.company), "zh-CN") : a.ok ? 1 : -1));
+    .sort((a, b) =>
+      ((b.size || 0) - (a.size || 0))
+      || (a.ok === b.ok ? 0 : a.ok ? 1 : -1)
+      || ((b.total_jobs || 0) - (a.total_jobs || 0)));
 
   if (!rows.length) {
     $("sources").innerHTML = '<div class="source"><span class="dot fail"></span><span class="name">没有匹配的数据源</span><span class="count"></span></div>';
@@ -502,6 +635,7 @@ function applyFilter(key, value) {
 
 function clearFilters() {
   FILTERS.forEach(([key]) => { state[key] = ""; });
+  state.recruit = "社招";
   state.page = 1;
   syncControls();
   loadJobs();
@@ -515,10 +649,13 @@ function bindEvents() {
     loadJobs();
   }, 320));
 
-  ["sel-company", "sel-city", "sel-category"].forEach((id) => {
-    $(id).addEventListener("change", (e) => {
-      applyFilter(id.replace("sel-", ""), e.target.value);
-    });
+  $("recruit-tabs").addEventListener("click", (e) => {
+    const tab = e.target.closest(".recruit-tab");
+    if (!tab) return;
+    state.recruit = tab.dataset.recruit;
+    state.page = 1;
+    syncControls();
+    loadJobs();
   });
 
   $("sort-tabs").addEventListener("click", (e) => {
@@ -610,6 +747,7 @@ function bindEvents() {
 
 /* ---------- boot ---------- */
 
+setupCombos();
 readURL();
 syncControls();
 renderSkeleton();
