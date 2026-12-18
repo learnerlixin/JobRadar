@@ -30,8 +30,7 @@ async def lifespan(app: FastAPI):
     )
     scheduler.start()
     if config.CRAWL_ON_STARTUP:
-        # 已有数据时先快速同步；空库才全量
-        crawl_all_async(incremental=bool(get_stats()["total"]))
+        crawl_all_async()
     yield
     scheduler.shutdown(wait=False)
 
@@ -73,8 +72,8 @@ def api_stats():
 
 
 @app.post("/api/refresh")
-def api_refresh(full: bool = False):
-    started = crawl_all_async(incremental=not full)
+def api_refresh():
+    started = crawl_all_async()
     return {"started": started, "crawling": is_crawling()}
 
 

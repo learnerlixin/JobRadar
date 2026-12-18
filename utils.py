@@ -129,6 +129,9 @@ def _clean_city(part: str) -> str:
         return ""
     if re.search(r"[A-Za-z]", p):
         return ""
+    # 必须是中文城市名，过滤 ":"、">" 等标点碎片
+    if not re.search(r"[\u4e00-\u9fff]", p):
+        return ""
     if "香港" in p:
         return "香港"
     if "澳门" in p:

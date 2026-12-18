@@ -1,7 +1,7 @@
 import threading
 import time
 
-from config import INCREMENTAL_MAX_JOBS, PROXY_URL, USE_SYSTEM_PROXY
+from config import PROXY_URL, USE_SYSTEM_PROXY
 from crawlers.base import BaseCrawler
 from models import JobItem
 from utils import extract_edu, extract_exp, normalize_time, pick_names, strip_html
@@ -92,10 +92,7 @@ class BytedanceCrawler(BaseCrawler):
         return items
 
     def fetch_jobs(self, max_jobs: int, page_size: int) -> list[JobItem]:
-        """默认查询最多只返回 10000 条；全量时按职类再切分，突破接口上限。"""
-        if max_jobs <= INCREMENTAL_MAX_JOBS:
-            return super().fetch_jobs(max_jobs, page_size)
-
+        """默认查询最多只返回 10000 条；按职类再切分，突破接口上限。"""
         self._category_filter = []
         base = super().fetch_jobs(max_jobs, page_size)
         merged: dict[str, JobItem] = {item.job_id: item for item in base}
