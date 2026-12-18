@@ -15,7 +15,7 @@
 
 > **只做社招。** 本站只收录社会招聘岗位，校招和实习岗位不会出现在列表、筛选和统计中。
 
-<img src="docs/screenshot.webp" alt="Job Radar 主界面" width="100%">
+<img src="docs/demo.gif" alt="Job Radar 演示：筛选公司、职类，搜索并查看岗位详情" width="100%">
 
 </div>
 

@@ -416,6 +416,8 @@ function updateResultMeta(total, page, pageSize) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const filtered = FILTERS.some(([key]) => state[key]);
   $("result-meta").innerHTML = `共 <strong>${fmt.format(total)}</strong> 个职位　·　第 ${page} / ${pages} 页${filtered ? "（已筛选）" : ""}`;
+  $("stat-total").textContent = fmt.format(total);
+  $("stat-total-foot").textContent = filtered ? "当前筛选结果" : "实时去重汇总";
 }
 
 function renderPager(total, page, pageSize) {
@@ -562,7 +564,9 @@ async function loadStats(silent = false) {
     const okCount = sources.filter((s) => s.ok).length;
     const pct = sources.length ? Math.round((okCount / sources.length) * 100) : 0;
 
-    $("stat-total").textContent = fmt.format(data.total);
+    if (!FILTERS.some(([key]) => state[key])) {
+      $("stat-total").textContent = fmt.format(data.total);
+    }
     $("stat-sources").textContent = `${sources.length}`;
     $("stat-sources-foot").textContent = `${okCount}/${sources.length} 在线 · 官方招聘系统`;
     $("stat-update").textContent = data.last_update ? data.last_update.slice(11, 16) : "--:--";
